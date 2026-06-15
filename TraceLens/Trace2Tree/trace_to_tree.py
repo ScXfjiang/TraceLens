@@ -131,6 +131,11 @@ class BaseTraceToTree(ABC):
 
         for event in events_sorted:
             event["tree"] = True
+            if TraceLens.util.TraceEventUtils.TraceKeys.TimeEnd not in event:
+                event[TraceLens.util.TraceEventUtils.TraceKeys.TimeEnd] = (
+                    event[TraceLens.util.TraceEventUtils.TraceKeys.TimeStamp]
+                    + event.get("dur", 0)
+                )
             self.name2event_uids[
                 event[TraceLens.util.TraceEventUtils.TraceKeys.Name]
             ].append(event[TraceLens.util.TraceEventUtils.TraceKeys.UID])

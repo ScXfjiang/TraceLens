@@ -46,14 +46,15 @@ class DataLoader:
                     "for trace conversion. Install xprof for JAX 0.8+ support."
                 )
 
-            data, _ = convert.xspace_to_tool_data([filename_path], "trace_viewer@^", {})
+            data, _ = convert.xspace_to_tool_data([filename_path], "trace_viewer", {})
             if data is None:
                 raise RuntimeError(
                     f"Trace conversion using '{converter_lib}' returned None for "
                     f"{filename_path}. Ensure the file exists and the output directory "
                     "is writable (cache files may need to be written)."
                 )
-            data = data.decode("utf-8")  # we get bytes back from the call above
+            if isinstance(data, (bytes, bytearray)):
+                data = data.decode("utf-8")  # older xprof returns bytes; newer returns str
         elif filename_path.endswith("json.gz"):
             import gzip
 
@@ -555,7 +556,7 @@ class TraceEventUtils:
 
         for event in events:
             if (
-                event[TraceEventUtils.TraceKeys.Phase]
+                event.get(TraceEventUtils.TraceKeys.Phase)
                 != TraceEventUtils.TracePhases.Metadata
             ):
                 rest.append(event)
@@ -602,7 +603,13 @@ class TraceEventUtils:
         ):
             pid = event[TraceEventUtils.TraceKeys.PID]
             tid = event[TraceEventUtils.TraceKeys.TID]
-            ThreadName = metadata[pid][tid][TraceEventUtils.MetadataFields.ThreadName]
+            ThreadName = (
+                metadata.get(pid, {})
+                .get(tid, {})
+                .get(TraceEventUtils.MetadataFields.ThreadName)
+            )
+            if ThreadName is None:
+                return "Unknown"
             if ThreadName == TraceEventUtils.JaxSpecialThreads.FrameworkCallStack:
                 return "cpu_op"
             elif TraceEventUtils.JaxSpecialThreads.pyXla in ThreadName:
